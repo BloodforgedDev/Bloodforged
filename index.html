@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel Warriors: Battle Arena</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@500;700&family=VT323&display=swap');
+
+  :root {
+    /* Arcade cabinet palette: deep cabinet plum, marquee amber/cyan, warm wood trim */
+    --cabinet: #1c1320;
+    --cabinet-deep: #120b16;
+    --panel: #2a1d30;
+    --panel-light: #3a2740;
+    --border: #4a3552;
+    --marquee-cyan: #4deaea;
+    --marquee-amber: #ffb627;
+    --marquee-rose: #ff5d8f;
+    --text: #f3ecf0;
+    --dim: #9b87a3;
+    --p1-glow: #4deaea;
+    --p2-glow: #ff5d8f;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background:
+      radial-gradient(circle at 50% 0%, #2e1f36 0%, var(--cabinet-deep) 70%);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 22px 12px 40px;
+    position: relative;
+  }
+
+  /* subtle scanline texture for arcade-screen feel */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent 0, transparent 2px, rgba(0,0,0,0.12) 3px, transparent 4px);
+    pointer-events: none;
+    z-index: 0;
+    mix-blend-mode: overlay;
+  }
+
+  .container { width: 100%; max-width: 480px; position: relative; z-index: 1; }
+
+  .marquee {
+    text-align: center;
+    margin-bottom: 18px;
+    padding: 14px 10px 16px;
+    background: linear-gradient(180deg, var(--panel-light), var(--panel));
+    border: 3px solid var(--border);
+    border-radius: 10px;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,0.08),
+      0 6px 0 var(--cabinet-deep),
+      0 8px 16px rgba(0,0,0,0.5);
+  }
+
+  h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 15px;
+    letter-spacing: 1px;
+    background: linear-gradient(180deg, #fff 10%, var(--marquee-amber) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 18px rgba(255,182,39,0.5);
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-family: 'VT323', monospace;
+    font-size: 15px;
+    color: var(--marquee-cyan);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 12px 4px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-bottom-width: 4px;
+    color: var(--dim);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.12s;
+  }
+
+  .tab.active {
+    color: var(--cabinet-deep);
+    border-color: var(--marquee-amber);
+    background: var(--marquee-amber);
+    border-bottom-color: #b87a0e;
+    transform: translateY(1px);
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .panel {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 12px rgba(0,0,0,0.35);
+  }
+
+  .roster-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .warrior-card {
+    background: var(--cabinet-deep);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 9px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .warrior-card.selected {
+    border-color: var(--marquee-cyan);
+    box-shadow: 0 0 0 2px rgba(77,234,234,0.25), 0 0 18px rgba(77,234,234,0.35);
+  }
+
+  .warrior-card canvas {
+    width: 100%;
+    image-rendering: pixelated;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    margin-bottom: 7px;
+  }
+
+  .wc-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--text);
+    margin-bottom: 4px;
+    letter-spacing: 0.2px;
+  }
+  .wc-stats { font-family: 'VT323', monospace; font-size: 14px; color: var(--dim); line-height: 1.4; }
+  .wc-rarity {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 9px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    display: inline-block;
+    margin-top: 6px;
+    letter-spacing: 0.3px;
+  }
+  .r-legendary { background: rgba(255,182,39,0.18); color: var(--marquee-amber); border: 1px solid rgba(255,182,39,0.4); }
+  .r-rare { background: rgba(77,234,234,0.15); color: var(--marquee-cyan); border: 1px solid rgba(77,234,234,0.35); }
+  .r-common { background: rgba(155,135,163,0.15); color: var(--dim); border: 1px solid rgba(155,135,163,0.3); }
+
+  button {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.3px;
+    padding: 13px 8px;
+    border: 2px solid var(--marquee-cyan);
+    border-bottom-width: 4px;
+    background: rgba(77,234,234,0.12);
+    color: var(--marquee-cyan);
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 8px;
+    transition: all 0.1s;
+  }
+  button:hover:not(:disabled) { background: rgba(77,234,234,0.22); transform: translateY(1px); }
+  button:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; }
+  button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  button.btn-red {
+    border-color: var(--marquee-rose);
+    background: rgba(255,93,143,0.12);
+    color: var(--marquee-rose);
+  }
+  button.btn-red:hover:not(:disabled) { background: rgba(255,93,143,0.22); }
+
+  .btn-delete {
+    width: 100%;
+    margin-top: 6px;
+    padding: 6px 4px;
+    font-size: 9px;
+    border: 1px solid rgba(255,93,143,0.4);
+    background: rgba(255,93,143,0.08);
+    color: var(--marquee-rose);
+    border-bottom-width: 1px;
+  }
+  .btn-delete:hover { background: rgba(255,93,143,0.18); }
+
+  .btn-rebalance {
+    border-color: var(--marquee-amber);
+    background: rgba(255,182,39,0.1);
+    color: var(--marquee-amber);
+  }
+  .btn-rebalance:hover:not(:disabled) { background: rgba(255,182,39,0.2); }
+
+  .kofi-footer {
+    max-width: 480px;
+    width: 100%;
+    margin: 20px auto 10px;
+    text-align: center;
+    padding: 20px 16px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    position: relative;
+    z-index: 1;
+  }
+
+  .kofi-text {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 12px;
+    letter-spacing: 0.3px;
+  }
+
+  .kofi-btn {
+    display: inline-block;
+    padding: 14px 28px;
+    background: linear-gradient(135deg, #ff5e5b, #ff914d);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 50px;
+    text-decoration: none;
+    letter-spacing: 0.3px;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.3), 0 0 20px rgba(255,94,91,0.3);
+    transition: all 0.12s;
+  }
+  .kofi-btn:hover {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 rgba(0,0,0,0.3), 0 0 10px rgba(255,94,91,0.2);
+  }
+
+  .kofi-sub {
+    font-family: 'VT323', monospace;
+    font-size: 14px;
+    color: var(--dim);
+    margin-top: 10px;
+  }
+
+  .sound-toggle {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    z-index: 100;
+  }
+
+  .mode-toggle {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 12px 4px;
+    text-align: center;
+    background: var(--cabinet-deep);
+    border: 2px solid var(--border);
+    border-bottom-width: 4px;
+    border-radius: 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--dim);
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .mode-btn.active {
+    color: var(--cabinet-deep);
+    background: var(--marquee-cyan);
+    border-color: var(--marquee-cyan);
+    border-bottom-color: #1a9999;
+    transform: translateY(1px);
+  }
+
+  .turn-banner {
+    text-align: center;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    padding: 10px 8px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    letter-spacing: 0.5px;
+  }
+  .turn-banner.p1-turn {
+    background: rgba(77,234,234,0.15);
+    color: var(--marquee-cyan);
+    border: 2px solid var(--marquee-cyan);
+  }
+  .turn-banner.p2-turn {
+    background: rgba(255,93,143,0.15);
+    color: var(--marquee-rose);
+    border: 2px solid var(--marquee-rose);
+  }
+  .turn-banner.pass-phone {
+    animation: bannerPulse 1.2s infinite;
+  }
+  @keyframes bannerPulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .vs-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 8px;
+  }
+
+  .fighter-box { width: 44%; text-align: center; }
+  .canvas-wrap { position: relative; }
+  .fx-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .fighter-box canvas {
+    width: 100%;
+    image-rendering: pixelated;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+  }
+  #p1Canvas { box-shadow: 0 0 14px rgba(77,234,234,0.35); border-color: var(--p1-glow) !important; }
+  #p2Canvas { box-shadow: 0 0 14px rgba(255,93,143,0.35); border-color: var(--p2-glow) !important; }
+
+  .dmg-pop {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translate(-50%, 0);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    color: var(--marquee-rose);
+    text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,0.8);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 5;
+    white-space: nowrap;
+  }
+  .dmg-pop.show {
+    animation: dmgFloat 0.9s ease-out forwards;
+  }
+  .dmg-pop.crit {
+    color: var(--marquee-amber);
+    font-size: 25px;
+  }
+
+  @keyframes dmgFloat {
+    0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+    15%  { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+    30%  { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
+  }
+
+  /* Attacker lunges forward toward opponent */
+  @keyframes lungeRight {
+    0%   { transform: translateX(0); }
+    35%  { transform: translateX(14px) scale(1.04); }
+    60%  { transform: translateX(-3px); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes lungeLeft {
+    0%   { transform: translateX(0); }
+    35%  { transform: translateX(-14px) scale(1.04); }
+    60%  { transform: translateX(3px); }
+    100% { transform: translateX(0); }
+  }
+  .fighter-box.lunge-right { animation: lungeRight 0.45s ease-out; }
+  .fighter-box.lunge-left  { animation: lungeLeft 0.45s ease-out; }
+
+  /* Defender shakes and flashes red on hit */
+  @keyframes hitShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px) rotate(-2deg); }
+    40% { transform: translateX(5px) rotate(2deg); }
+    60% { transform: translateX(-4px) rotate(-1deg); }
+    80% { transform: translateX(3px) rotate(1deg); }
+  }
+  .fighter-box.hit-shake canvas { animation: hitShake 0.4s ease-in-out; }
+  .fighter-box.hit-flash canvas { filter: brightness(2) saturate(0) sepia(1) hue-rotate(-50deg) saturate(4); }
+
+  /* Whole arena shakes on crit / ultimate */
+  @keyframes arenaShake {
+    0%, 100% { transform: translate(0,0); }
+    25% { transform: translate(-4px, 2px); }
+    50% { transform: translate(4px, -2px); }
+    75% { transform: translate(-3px, 1px); }
+  }
+  .panel.arena-shake { animation: arenaShake 0.35s ease-in-out; }
+
+  /* Ultimate flash sweep across the whole arena */
+  .ultimate-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(255,182,39,0.5), transparent 70%);
+    pointer-events: none;
+    opacity: 0;
+    border-radius: 10px;
+    z-index: 4;
+  }
+  .ultimate-flash.fire {
+    animation: ultimateFlash 0.6s ease-out;
+  }
+  @keyframes ultimateFlash {
+    0%   { opacity: 0; }
+    20%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .cinematic-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+  }
+  .cinematic-canvas.active { opacity: 1; }
+
+  .cinematic-title {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.7);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 13px;
+    text-align: center;
+    letter-spacing: 1px;
+    color: #fff;
+    text-shadow: 0 0 16px currentColor, 0 0 30px currentColor;
+    opacity: 0;
+    z-index: 51;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .cinematic-title.show {
+    animation: titleReveal 1.1s ease-out forwards;
+  }
+  @keyframes titleReveal {
+    0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.5); letter-spacing: 6px; }
+    25%  { opacity: 1; transform: translate(-50%,-50%) scale(1.08); letter-spacing: 1px; }
+    75%  { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%,-50%) scale(1.15); }
+  }
+
+  .vs-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 13px;
+    color: var(--marquee-amber);
+    text-shadow: 0 0 10px rgba(255,182,39,0.6);
+    padding-top: 18px;
+    transition: transform 0.15s;
+  }
+  .vs-label.pulse { transform: scale(1.4); }
+
+  .fighter-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    margin: 8px 0 5px;
+  }
+
+  .hp-bar-wrap {
+    background: var(--cabinet-deep);
+    border: 1px solid var(--border);
+    height: 11px;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .hp-bar { height: 100%; background: linear-gradient(90deg,#4deaea,#2ec4c4); transition: width 0.3s; }
+  .hp-bar.low { background: linear-gradient(90deg,#ff5d8f,#cc2255); }
+  .hp-text { font-family: 'VT323', monospace; font-size: 14px; color: var(--dim); margin-top: 3px; }
+
+  .vs-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 13px;
+    color: var(--marquee-amber);
+    text-shadow: 0 0 10px rgba(255,182,39,0.6);
+    padding-top: 18px;
+  }
+
+  .charge-row { margin-bottom: 12px; }
+
+  .charge-label {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 10px;
+    color: var(--marquee-amber);
+    margin-bottom: 5px;
+    letter-spacing: 0.4px;
+  }
+
+  .charge-bar-wrap {
+    background: var(--cabinet-deep);
+    border: 1px solid var(--border);
+    height: 13px;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+
+  .charge-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg,#ffb627,#ff7a1a);
+    transition: width 0.4s;
+    box-shadow: 0 0 10px rgba(255,182,39,0.6);
+  }
+
+  .charge-text {
+    font-family: 'VT323', monospace;
+    font-size: 13px;
+    color: var(--dim);
+    margin-top: 3px;
+    text-align: right;
+  }
+
+  .battle-log {
+    background: var(--cabinet-deep);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    height: 140px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    font-family: 'VT323', monospace;
+    font-size: 15px;
+    color: var(--marquee-cyan);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .log-entry { margin-bottom: 4px; }
+  .log-dmg { color: var(--marquee-rose); }
+  .log-crit { color: var(--marquee-amber); font-weight: bold; }
+  .log-win { color: var(--marquee-amber); font-size: 17px; }
+
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .action-row-4 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .btn-special {
+    border-color: var(--marquee-amber) !important;
+    background: rgba(255,182,39,0.12) !important;
+    color: var(--marquee-amber) !important;
+    grid-column: span 2;
+  }
+  .btn-special:hover:not(:disabled) { background: rgba(255,182,39,0.24) !important; }
+  .btn-special.ready { animation: pulse-glow 1s infinite; }
+
+  @keyframes pulse-glow {
+    0%,100% { box-shadow: 0 0 8px rgba(255,182,39,0.4); }
+    50% { box-shadow: 0 0 22px rgba(255,182,39,0.85); }
+  }
+
+  .empty-state {
+    text-align: center;
+    font-family: 'VT323', monospace;
+    font-size: 16px;
+    color: var(--dim);
+    padding: 30px 10px;
+  }
+
+  .section-label {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--dim);
+    margin-bottom: 10px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+<div class="sound-toggle" id="soundToggle" onclick="toggleSound()">🔊</div>
+<div class="container">
+  <div class="marquee">
+    <h1>⚔ PIXEL WARRIORS</h1>
+    <div class="subtitle">BATTLE ARENA</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="roster" onclick="switchTab('roster')">MY ROSTER</div>
+    <div class="tab" data-tab="battle" onclick="switchTab('battle')">BATTLE</div>
+  </div>
+
+  <!-- ROSTER SCREEN -->
+  <div class="screen active" id="screen-roster">
+    <div class="panel">
+      <div class="section-label">GENERATE A NEW WARRIOR</div>
+      <button onclick="generateAndAdd()">🎲 FORGE NEW WARRIOR</button>
+    </div>
+    <div class="panel">
+      <div class="section-label" id="rosterCount">YOUR ROSTER (0)</div>
+      <div class="roster-grid" id="rosterGrid">
+        <div class="empty-state">No warriors yet.<br>Forge your first one above!</div>
+      </div>
+      <button class="btn-rebalance" onclick="rebalanceRoster()">⟳ REBALANCE STATS</button>
+    </div>
+  </div>
+
+  <!-- BATTLE SCREEN -->
+  <div class="screen" id="screen-battle">
+    <div class="panel" id="selectPanel">
+      <div class="section-label">BATTLE MODE</div>
+      <div class="mode-toggle">
+        <div class="mode-btn active" id="modeAiBtn" onclick="setBattleMode('ai')">🤖 VS AI</div>
+        <div class="mode-btn" id="modePvpBtn" onclick="setBattleMode('pvp')">👥 VS PLAYER 2</div>
+      </div>
+      <div class="section-label" id="selectLabel">SELECT 2 WARRIORS TO BATTLE</div>
+      <div class="roster-grid" id="battleSelectGrid"></div>
+      <button id="startBattleBtn" onclick="startBattle()" disabled>⚔ START BATTLE</button>
+    </div>
+
+    <div class="panel" id="arenaPanel" style="display:none; position:relative;">
+      <div class="ultimate-flash" id="ultimateFlash"></div>
+      <canvas id="cinematicCanvas" class="cinematic-canvas"></canvas>
+      <div class="cinematic-title" id="cinematicTitle"></div>
+      <div class="turn-banner" id="turnBanner" style="display:none;"></div>
+      <div class="vs-row" id="vsRow">
+        <div class="fighter-box" id="p1Box">
+          <div class="canvas-wrap">
+            <canvas id="p1Canvas" width="48" height="48"></canvas>
+            <canvas id="p1Fx" class="fx-canvas" width="48" height="48"></canvas>
+            <div class="dmg-pop" id="p1DmgPop"></div>
+          </div>
+          <div class="fighter-name" id="p1Name"></div>
+          <div class="hp-bar-wrap"><div class="hp-bar" id="p1HpBar"></div></div>
+          <div class="hp-text" id="p1HpText"></div>
+        </div>
+        <div class="vs-label" id="vsLabel">VS</div>
+        <div class="fighter-box" id="p2Box">
+          <div class="canvas-wrap">
+            <canvas id="p2Canvas" width="48" height="48"></canvas>
+            <canvas id="p2Fx" class="fx-canvas" width="48" height="48"></canvas>
+            <div class="dmg-pop" id="p2DmgPop"></div>
+          </div>
+          <div class="fighter-name" id="p2Name"></div>
+          <div class="hp-bar-wrap"><div class="hp-bar" id="p2HpBar"></div></div>
+          <div class="hp-text" id="p2HpText"></div>
+        </div>
+      </div>
+
+      <div class="charge-row">
+        <div class="charge-label" id="chargeLabel">⚡ CHARGE METER</div>
+        <div class="charge-bar-wrap"><div class="charge-bar" id="chargeBar"></div></div>
+        <div class="charge-text" id="chargeText">0 / 100</div>
+      </div>
+
+      <div class="battle-log" id="battleLog"></div>
+
+      <div class="action-row-4">
+        <button onclick="handleAttack('jab')" id="atkJab">👊 JAB</button>
+        <button onclick="handleAttack('strike')" id="atkStrike">⚔ STRIKE</button>
+        <button onclick="handleAttack('heavy')" id="atkHeavy">💥 HEAVY</button>
+        <button class="btn-special" onclick="handleAttack('ultimate')" id="atkUltimate">✨ ULTIMATE</button>
+      </div>
+      <button class="btn-red" onclick="resetBattle()" id="resetBtn" style="display:none;">↻ NEW BATTLE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ko-fi support footer -->
+<div class="kofi-footer">
+  <p class="kofi-text">Enjoying Bloodforged? Help keep it alive ⚔</p>
+  <a href="https://ko-fi.com/bloodforged" target="_blank" class="kofi-btn">
+    ☕ Support on Ko-fi
+  </a>
+  <p class="kofi-sub">Every coffee helps fund new warriors, classes & features</p>
+</div>
+
+<script>
+// ===== Shared generation logic (same as PFP generator) =====
+const SKIN_TONES = [['#f5c5a3','#d4956a'],['#c68642','#8d5524'],['#e8b89a','#c17d4a'],['#ffd5b0','#e8a070'],['#8d4e2a','#5c2e10']];
+const HAIR_COLORS = ['#1a1a1a','#8B4513','#FFD700','#DC143C','#4B0082','#00CED1','#ffffff','#FF6347'];
+const CLASS_COLORS = {
+  'WARRIOR':{primary:'#cc3333',secondary:'#882222',accent:'#ff6644'},
+  'MAGE':{primary:'#6633cc',secondary:'#441188',accent:'#aa66ff'},
+  'ROGUE':{primary:'#228833',secondary:'#115522',accent:'#44dd55'},
+  'PALADIN':{primary:'#ccaa00',secondary:'#886600',accent:'#ffdd44'},
+  'NECROMANCER':{primary:'#334455',secondary:'#112233',accent:'#66aacc'},
+  'BERSERKER':{primary:'#cc5500',secondary:'#883300',accent:'#ff8833'},
+};
+// Base stats per class (gives each class a real identity in combat)
+const CLASS_STATS = {
+  'WARRIOR':{atk:14,def:12,spd:8,hp:190},
+  'MAGE':{atk:18,def:6,spd:9,hp:145},
+  'ROGUE':{atk:15,def:7,spd:14,hp:155},
+  'PALADIN':{atk:11,def:16,spd:6,hp:220},
+  'NECROMANCER':{atk:16,def:8,spd:8,hp:165},
+  'BERSERKER':{atk:20,def:5,spd:10,hp:175},
+};
+const WEAPON_NAMES = ['SWORD','AXE','STAFF','DAGGER','HAMMER','SCYTHE','BOW','SPEAR'];
+const WEAPON_BONUS = { 'SWORD':{atk:2,def:1},'AXE':{atk:4,def:0},'STAFF':{atk:3,spd:1},'DAGGER':{atk:1,spd:4},'HAMMER':{atk:5,spd:-2},'SCYTHE':{atk:3,spd:2},'BOW':{atk:3,spd:2},'SPEAR':{atk:2,def:2} };
+const ARMOR_NAMES = ['PLATE','LEATHER','ROBES','CHAINMAIL','SHADOW','HOLY','BONE','DRAGON'];
+const ARMOR_BONUS = { 'PLATE':{def:5,spd:-2},'LEATHER':{def:2,spd:1},'ROBES':{def:0,atk:2},'CHAINMAIL':{def:4,spd:-1},'SHADOW':{def:1,spd:3},'HOLY':{def:3,hp:10},'BONE':{def:2,atk:1},'DRAGON':{def:4,atk:3} };
+const BG_COLORS = ['#0a0a1a','#1a0a0a','#0a1a0a','#1a1a0a','#0a0a0a','#10081a','#0f1520'];
+const NAMES = ['SHADOW BLADE','IRON FIST','DEATH BRINGER','SOUL REAPER','VOID WALKER','FLAME BORN','NIGHT STALKER','STORM CALLER','BLOOD MOON','CHAOS LORD','GRIM WARDEN','ASH REAPER'];
+
+function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function drawPixel(ctx,x,y,color,size=1){ ctx.fillStyle=color; ctx.fillRect(x*size,y*size,size,size); }
+
+function generateWarriorData() {
+  const className = rand(Object.keys(CLASS_COLORS));
+  const weapon = rand(WEAPON_NAMES);
+  const armor = rand(ARMOR_NAMES);
+  const rarityRoll = Math.random();
+  let rarity = 'COMMON', rarityMult = 1;
+  if(rarityRoll < 0.05){ rarity='LEGENDARY'; rarityMult=1.35; }
+  else if(rarityRoll < 0.22){ rarity='RARE'; rarityMult=1.15; }
+
+  const base = CLASS_STATS[className];
+  const wBonus = WEAPON_BONUS[weapon];
+  const aBonus = ARMOR_BONUS[armor];
+
+  const stats = {
+    atk: Math.round((base.atk + (wBonus.atk||0) + (aBonus.atk||0)) * rarityMult),
+    def: Math.round((base.def + (wBonus.def||0) + (aBonus.def||0)) * rarityMult),
+    spd: Math.round((base.spd + (wBonus.spd||0) + (aBonus.spd||0)) * rarityMult),
+    hp: Math.round((base.hp + (aBonus.hp||0)) * rarityMult)
+  };
+
+  return {
+    id: 'W'+Date.now()+Math.floor(Math.random()*1000),
+    name: rand(NAMES),
+    className, weapon, armor, rarity,
+    skin: rand(SKIN_TONES), hairColor: rand(HAIR_COLORS), bgColor: rand(BG_COLORS),
+    eyeColor: rand(['#ff3333','#33ff33','#3399ff','#ffcc00','#ff66cc','#ffffff']),
+    hasHelmet: Math.random()>0.5, hasCloak: Math.random()>0.4,
+    stats, maxHp: stats.hp
+  };
+}
+
+// Dark-fantasy armor palette per armor type — weathered, grim metal tones
+// rather than clean bright colors. Original silhouettes only.
+// Unified "hardcore warrior" look — full black spiked plate, glowing red eyes,
+// blood detail. Class color now only shows as a faint inner glow/rune accent
+// rather than recoloring the whole armor, so every warrior reads as grim
+// black-plate first. Armor type still varies spike density / horn size.
+// Hardcore armor texture (spikes/blood) stays, but color now comes from the
+// warrior's class again instead of being flattened to all-black.
+const ARMOR_LOOK = {
+  'PLATE':     { spikeLevel:2, bloodLevel:1 },
+  'CHAINMAIL': { spikeLevel:1, bloodLevel:1 },
+  'LEATHER':   { spikeLevel:1, bloodLevel:1 },
+  'ROBES':     { spikeLevel:0, bloodLevel:1 },
+  'SHADOW':    { spikeLevel:2, bloodLevel:2 },
+  'HOLY':      { spikeLevel:1, bloodLevel:1 },
+  'BONE':      { spikeLevel:2, bloodLevel:2 },
+  'DRAGON':    { spikeLevel:3, bloodLevel:3 },
+};
+
+const BLOOD_RED = '#8a0e16';
+const BLOOD_RED_DARK = '#4a0810';
+
+function renderWarrior(canvas, w) {
+  const ctx = canvas.getContext('2d');
+  const SIZE = 48;
+  ctx.clearRect(0,0,SIZE,SIZE);
+  const cls = CLASS_COLORS[w.className];
+  const skin = w.skin;
+  const armor = ARMOR_LOOK[w.armor] || ARMOR_LOOK['PLATE'];
+
+  ctx.fillStyle = w.bgColor;
+  ctx.fillRect(0,0,SIZE,SIZE);
+  const grd = ctx.createRadialGradient(24,20,2,24,20,22);
+  grd.addColorStop(0, cls.accent+'33'); grd.addColorStop(1,'transparent');
+  ctx.fillStyle = grd; ctx.fillRect(0,0,SIZE,SIZE);
+
+  // Armor color now comes from the class palette again (primary/secondary),
+  // with a neutral steel trim for spikes/plates.
+  const base = cls.primary, deep = cls.secondary, trim = '#c8c8d0';
+
+  // ===== Torso =====
+  for(let x=17;x<31;x++) for(let y=25;y<39;y++) drawPixel(ctx,x,y, x<22?deep:base);
+  for(let y=26;y<38;y++) drawPixel(ctx,24,y,trim);
+  for(let x=18;x<30;x++) { drawPixel(ctx,x,30,deep); drawPixel(ctx,x,34,deep); }
+  drawPixel(ctx,23,28,cls.accent); drawPixel(ctx,24,28,cls.accent);
+
+  // ===== Pauldrons — spiked, scaled by armor's spikeLevel =====
+  const sl = armor.spikeLevel;
+  const ps = 1 + sl;
+  for(let x=14;x<19+ps;x++) for(let y=23;y<27+ps;y++) drawPixel(ctx,x,y,base);
+  for(let x=29-ps;x<34;x++) for(let y=23;y<27+ps;y++) drawPixel(ctx,x,y,base);
+  for(let x=14;x<19+ps;x++) drawPixel(ctx,x,23,trim);
+  for(let x=29-ps;x<34;x++) drawPixel(ctx,x,23,trim);
+  for(let i=0;i<sl;i++) {
+    drawPixel(ctx,15-i,21-i,trim); drawPixel(ctx,15-i,22-i,trim);
+    drawPixel(ctx,18+ps+i,20-i,trim); drawPixel(ctx,18+ps+i,21-i,trim);
+    drawPixel(ctx,29-ps-i,20-i,trim); drawPixel(ctx,29-ps-i,21-i,trim);
+    drawPixel(ctx,32+i,21-i,trim); drawPixel(ctx,32+i,22-i,trim);
+  }
+  if(armor.bloodLevel > 0) {
+    drawPixel(ctx,15,24,BLOOD_RED); drawPixel(ctx,15,25,BLOOD_RED_DARK);
+    drawPixel(ctx,33,24,BLOOD_RED); drawPixel(ctx,33,25,BLOOD_RED_DARK);
+  }
+  if(armor.bloodLevel > 1) {
+    drawPixel(ctx,16,26,BLOOD_RED_DARK);
+    drawPixel(ctx,32,26,BLOOD_RED_DARK);
+  }
+
+  // ===== Tattered cloak =====
+  if(w.hasCloak) {
+    for(let y=27;y<43;y++) {
+      const spread = Math.floor((y-27)*0.45);
+      const tatter = (y > 38 && (y%3===0)) ? 2 : 0;
+      for(let x=15-spread;x<18-tatter;x++) if(x>=0) drawPixel(ctx,x,y,deep);
+      for(let x=30+tatter;x<33+spread;x++) if(x<SIZE) drawPixel(ctx,x,y,deep);
+    }
+  }
+
+  // ===== Legs / greaves =====
+  for(let x=18;x<23;x++) for(let y=38;y<46;y++) drawPixel(ctx,x,y, x<20?deep:base);
+  for(let x=25;x<30;x++) for(let y=38;y<46;y++) drawPixel(ctx,x,y, x<27?deep:base);
+  drawPixel(ctx,20,40,trim); drawPixel(ctx,27,40,trim);
+  for(let x=17;x<23;x++) for(let y=43;y<47;y++) drawPixel(ctx,x,y,'#241a12');
+  for(let x=25;x<31;x++) for(let y=43;y<47;y++) drawPixel(ctx,x,y,'#241a12');
+
+  // ===== Arms (armored vambraces) =====
+  for(let x=12;x<19;x++) for(let y=25;y<38;y++) drawPixel(ctx,x,y, x<16?deep:base);
+  for(let x=29;x<36;x++) for(let y=25;y<38;y++) drawPixel(ctx,x,y, x<33?base:deep);
+  for(let x=12;x<17;x++) for(let y=35;y<41;y++) drawPixel(ctx,x,y,deep);
+  for(let x=31;x<36;x++) for(let y=35;y<41;y++) drawPixel(ctx,x,y,deep);
+  for(let x=13;x<16;x++) drawPixel(ctx,x,36,trim);
+  for(let x=32;x<35;x++) drawPixel(ctx,x,36,trim);
+  for(let x=12;x<17;x++) for(let y=35;y<40;y++) drawPixel(ctx,x,y,skin[0]);
+  for(let x=31;x<36;x++) for(let y=35;y<40;y++) drawPixel(ctx,x,y,skin[0]);
+  if(armor.bloodLevel > 1) {
+    drawPixel(ctx,15,30,BLOOD_RED); drawPixel(ctx,15,33,BLOOD_RED_DARK);
+    drawPixel(ctx,33,30,BLOOD_RED); drawPixel(ctx,33,33,BLOOD_RED_DARK);
+  }
+
+  // ===== Weapon =====
+  const weapon = w.weapon;
+  if(weapon==='SWORD') {
+    // Straight double-edged blade, crossguard, wrapped hilt
+    for(let y=18;y<41;y++) drawPixel(ctx,37,y,'#c0c0d0');
+    for(let y=19;y<40;y++) drawPixel(ctx,38,y,'#e8e8f5');
+    drawPixel(ctx,35,33,'#cc9900'); drawPixel(ctx,40,33,'#cc9900'); // crossguard
+    for(let y=34;y<39;y++) drawPixel(ctx,37,y,'#4a3624'); // hilt wrap
+
+  } else if(weapon==='DAGGER') {
+    // Short, angled blade — held lower and tighter than a sword
+    for(let y=26;y<40;y++) drawPixel(ctx,37,y,'#b8b8c8');
+    for(let y=27;y<39;y++) drawPixel(ctx,38,y,'#dcdcec');
+    drawPixel(ctx,37,26,'#dcdcec'); drawPixel(ctx,38,26,'#dcdcec'); // tapered tip
+    for(let y=39;y<43;y++) drawPixel(ctx,37,y,'#3a2a1a'); // small grip
+
+  } else if(weapon==='AXE') {
+    // Curved single-blade axehead on a long haft
+    for(let y=22;y<44;y++) drawPixel(ctx,37,y,'#5a4634');
+    for(let x=37;x<44;x++) for(let y=16;y<26;y++) {
+      const edge = 44 - x*0.6 - y*0.3;
+      if(edge > 18) drawPixel(ctx,x,y,'#a8a8b8');
+    }
+    drawPixel(ctx,37,16,'#e0e0ee'); // blade tip glint
+
+  } else if(weapon==='HAMMER') {
+    // Heavy square head, thick haft — reads as slow and crushing
+    for(let y=28;y<44;y++) drawPixel(ctx,37,y,'#4a3a2a');
+    for(let x=33;x<43;x++) for(let y=18;y<29;y++) drawPixel(ctx,x,y,'#787888');
+    for(let x=33;x<43;x++) { drawPixel(ctx,x,18,'#9a9aaa'); drawPixel(ctx,x,28,'#5a5a68'); }
+    drawPixel(ctx,33,22,'#5a5a68'); drawPixel(ctx,42,22,'#5a5a68'); // rivets
+
+  } else if(weapon==='SPEAR') {
+    // Long shaft with a narrow leaf-shaped point
+    for(let y=12;y<46;y++) drawPixel(ctx,37,y,'#6a4a30');
+    drawPixel(ctx,37,8,'#dcdcec'); drawPixel(ctx,37,9,'#dcdcec');
+    drawPixel(ctx,36,10,'#c0c0d0'); drawPixel(ctx,38,10,'#c0c0d0');
+    drawPixel(ctx,36,11,'#c0c0d0'); drawPixel(ctx,38,11,'#c0c0d0');
+    for(let x=34;x<41;x++) drawPixel(ctx,x,16,'#4a3624'); // binding wrap
+
+  } else if(weapon==='BOW') {
+    // Curved bow arc with a drawn string, held vertically
+    ctx.save();
+    ctx.strokeStyle = '#6a4a30'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(40,16);
+    ctx.quadraticCurveTo(33,29,40,44);
+    ctx.stroke();
+    ctx.strokeStyle = '#e8e8d0'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(40,16); ctx.lineTo(40,44); ctx.stroke(); // string
+    ctx.restore();
+    drawPixel(ctx,38,29,'#dcdcec'); drawPixel(ctx,39,29,'#dcdcec'); // nocked arrow tip
+
+  } else if(weapon==='STAFF') {
+    // Long wooden rod topped with a glowing class-colored orb
+    for(let y=14;y<46;y++) drawPixel(ctx,37,y,'#5a4030');
+    for(let x=34;x<41;x++) drawPixel(ctx,x,20,'#3a2a1a'); // wrap band
+    ctx.fillStyle=cls.accent+'aa'; ctx.beginPath(); ctx.arc(37,12,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(37,12,2,0,Math.PI*2); ctx.fill();
+
+  } else if(weapon==='SCYTHE') {
+    // Long pole with a wide curved blade hooking off the top
+    for(let y=18;y<46;y++) drawPixel(ctx,37,y,'#2a2018');
+    ctx.save();
+    ctx.strokeStyle = '#b8b8c8'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(37,18);
+    ctx.quadraticCurveTo(46,16,44,8);
+    ctx.stroke();
+    ctx.strokeStyle = '#dcdcec'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(37,18);
+    ctx.quadraticCurveTo(46,16,44,8);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ===== Neck / face — shorter, tapered jaw instead of a big block chin =====
+  for(let x=21;x<27;x++) for(let y=20;y<24;y++) drawPixel(ctx,x,y,skin[0]);
+  for(let x=17;x<31;x++) for(let y=9;y<19;y++) drawPixel(ctx,x,y, x<21?skin[1]:skin[0]);
+  // tapered jawline: narrow the bottom two rows instead of a full-width block
+  for(let x=18;x<30;x++) drawPixel(ctx,x,19,x<21?skin[1]:skin[0]);
+  for(let x=19;x<29;x++) drawPixel(ctx,x,20,x<21?skin[1]:skin[0]);
+
+  // ===== Hair — no helmet, every warrior shows their face and hair =====
+  for(let x=17;x<31;x++) for(let y=7;y<12;y++) drawPixel(ctx,x,y,w.hairColor);
+  for(let x=16;x<18;x++) for(let y=10;y<15;y++) drawPixel(ctx,x,y,w.hairColor);
+  for(let x=30;x<32;x++) for(let y=10;y<13;y++) drawPixel(ctx,x,y,w.hairColor);
+
+  // ===== Eyes / mouth =====
+  drawPixel(ctx,20,14,w.eyeColor); drawPixel(ctx,20,15,w.eyeColor);
+  drawPixel(ctx,25,14,w.eyeColor); drawPixel(ctx,25,15,w.eyeColor);
+  drawPixel(ctx,19,14,'#000'); drawPixel(ctx,26,14,'#000');
+  drawPixel(ctx,21,18,'#00000066'); drawPixel(ctx,22,18,'#cc6655');
+  drawPixel(ctx,23,18,'#cc6655'); drawPixel(ctx,24,18,'#cc6655'); drawPixel(ctx,25,18,'#00000066');
+
+  // a small blood streak on the cheek/face for the heavier armor sets — keeps
+  // some of the "hardcore" grit without covering the face in a mask
+  if(armor.bloodLevel > 1) {
+    drawPixel(ctx,26,17,BLOOD_RED_DARK); drawPixel(ctx,26,18,BLOOD_RED_DARK);
+  }
+}
+
+// ===== App state =====
+const STORAGE_KEY = 'pixelWarriorsRoster_v1';
+let roster = [];
+let selectedForBattle = [];
+let battleState = null;
+
+function saveRoster() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(roster));
+  } catch(e) {
+    console.warn('Could not save roster:', e);
+  }
+}
+
+function loadRoster() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) {
+      const parsed = JSON.parse(raw);
+      if(Array.isArray(parsed)) roster = parsed;
+    }
+  } catch(e) {
+    console.warn('Could not load saved roster:', e);
+  }
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab===tab));
+  document.getElementById('screen-roster').classList.toggle('active', tab==='roster');
+  document.getElementById('screen-battle').classList.toggle('active', tab==='battle');
+  if(tab==='battle') renderBattleSelect();
+}
+
+function generateAndAdd() {
+  const w = generateWarriorData();
+  roster.push(w);
+  saveRoster();
+  renderRoster();
+  playSfx('forge');
+}
+
+function deleteWarrior(i) {
+  roster.splice(i, 1);
+  saveRoster();
+  renderRoster();
+}
+
+function rebalanceRoster() {
+  if(roster.length === 0) return;
+  roster = roster.map(w => {
+    const fresh = generateWarriorData();
+    // Keep identity/appearance, just recompute stats from current formulas
+    fresh.id = w.id;
+    fresh.name = w.name;
+    fresh.className = w.className;
+    fresh.weapon = w.weapon;
+    fresh.armor = w.armor;
+    fresh.rarity = w.rarity;
+    fresh.skin = w.skin;
+    fresh.hairColor = w.hairColor;
+    fresh.bgColor = w.bgColor;
+    fresh.eyeColor = w.eyeColor;
+    fresh.hasCloak = w.hasCloak;
+    // Recompute stats using the SAME logic as generation, but keep locked traits
+    const base = CLASS_STATS[w.className];
+    const wBonus = WEAPON_BONUS[w.weapon];
+    const aBonus = ARMOR_BONUS[w.armor];
+    let rarityMult = 1;
+    if(w.rarity==='LEGENDARY') rarityMult = 1.35;
+    else if(w.rarity==='RARE') rarityMult = 1.15;
+    const stats = {
+      atk: Math.round((base.atk + (wBonus.atk||0) + (aBonus.atk||0)) * rarityMult),
+      def: Math.round((base.def + (wBonus.def||0) + (aBonus.def||0)) * rarityMult),
+      spd: Math.round((base.spd + (wBonus.spd||0) + (aBonus.spd||0)) * rarityMult),
+      hp: Math.round((base.hp + (aBonus.hp||0)) * rarityMult)
+    };
+    return { ...w, stats, maxHp: stats.hp };
+  });
+  saveRoster();
+  renderRoster();
+  alert(`Rebalanced ${roster.length} warrior(s) to current stats (looks and identity kept).`);
+}
+
+function renderRoster() {
+  document.getElementById('rosterCount').textContent = `YOUR ROSTER (${roster.length})`;
+  const grid = document.getElementById('rosterGrid');
+  if(roster.length===0) {
+    grid.innerHTML = '<div class="empty-state">No warriors yet.<br>Forge your first one above!</div>';
+    return;
+  }
+  grid.innerHTML = '';
+  roster.forEach((w, i) => {
+    const card = document.createElement('div');
+    card.className = 'warrior-card';
+    const rClass = w.rarity==='LEGENDARY'?'r-legendary':w.rarity==='RARE'?'r-rare':'r-common';
+    card.innerHTML = `
+      <canvas width="48" height="48" id="roster-canvas-${i}"></canvas>
+      <div class="wc-name">${w.name}</div>
+      <div class="wc-stats">ATK ${w.stats.atk} · DEF ${w.stats.def}<br>SPD ${w.stats.spd} · HP ${w.stats.hp}</div>
+      <div class="wc-rarity ${rClass}">${w.rarity} · ${w.className}</div>
+      <button class="btn-delete" onclick="event.stopPropagation(); deleteWarrior(${i})">✕ Release</button>
+    `;
+    grid.appendChild(card);
+    renderWarrior(document.getElementById(`roster-canvas-${i}`), w);
+  });
+}
+
+function renderBattleSelect() {
+  const grid = document.getElementById('battleSelectGrid');
+  if(roster.length < 2) {
+    grid.innerHTML = '<div class="empty-state">Forge at least 2 warriors<br>in MY ROSTER first!</div>';
+    document.getElementById('startBattleBtn').disabled = true;
+    return;
+  }
+  grid.innerHTML = '';
+  roster.forEach((w, i) => {
+    const card = document.createElement('div');
+    card.className = 'warrior-card' + (selectedForBattle.includes(i) ? ' selected' : '');
+    const rClass = w.rarity==='LEGENDARY'?'r-legendary':w.rarity==='RARE'?'r-rare':'r-common';
+    card.innerHTML = `
+      <canvas width="48" height="48" id="bsel-canvas-${i}"></canvas>
+      <div class="wc-name">${w.name}</div>
+      <div class="wc-stats">ATK ${w.stats.atk} · DEF ${w.stats.def}<br>SPD ${w.stats.spd} · HP ${w.stats.hp}</div>
+      <div class="wc-rarity ${rClass}">${w.rarity}</div>
+    `;
+    card.onclick = () => toggleBattleSelect(i);
+    grid.appendChild(card);
+    renderWarrior(document.getElementById(`bsel-canvas-${i}`), w);
+  });
+}
+
+function toggleBattleSelect(i) {
+  if(selectedForBattle.includes(i)) {
+    selectedForBattle = selectedForBattle.filter(x => x!==i);
+  } else if(selectedForBattle.length < 2) {
+    selectedForBattle.push(i);
+  } else {
+    selectedForBattle = [selectedForBattle[1], i];
+  }
+  renderBattleSelect();
+  document.getElementById('startBattleBtn').disabled = selectedForBattle.length !== 2;
+}
+
+let battleMode = 'ai'; // 'ai' | 'pvp'
+
+function setBattleMode(mode) {
+  battleMode = mode;
+  document.getElementById('modeAiBtn').classList.toggle('active', mode==='ai');
+  document.getElementById('modePvpBtn').classList.toggle('active', mode==='pvp');
+  document.getElementById('selectLabel').textContent = mode==='pvp'
+    ? 'PLAYER 1: PICK YOUR WARRIOR, THEN PLAYER 2'
+    : 'SELECT 2 WARRIORS TO BATTLE';
+}
+
+function startBattle() {
+  const [i1, i2] = selectedForBattle;
+  battleState = {
+    p1: JSON.parse(JSON.stringify(roster[i1])),
+    p2: JSON.parse(JSON.stringify(roster[i2])),
+    p1Charge: 0,
+    p2Charge: 0,
+    mode: battleMode,
+    activePlayer: 1, // whose turn it is right now (relevant in pvp mode)
+    over: false
+  };
+  battleState.p1.curHp = battleState.p1.stats.hp;
+  battleState.p2.curHp = battleState.p2.stats.hp;
+
+  document.getElementById('selectPanel').style.display = 'none';
+  document.getElementById('arenaPanel').style.display = 'block';
+  document.getElementById('resetBtn').style.display = 'none';
+
+  renderWarrior(document.getElementById('p1Canvas'), battleState.p1);
+  renderWarrior(document.getElementById('p2Canvas'), battleState.p2);
+  document.getElementById('p1Name').textContent = battleState.p1.name;
+  document.getElementById('p2Name').textContent = battleState.p2.name;
+  document.getElementById('battleLog').innerHTML = '';
+  updateHpBars();
+  updateChargeBar();
+  logMsg(`⚔ Battle begins! ${battleState.p1.name} vs ${battleState.p2.name}`, 'log-win');
+
+  const banner = document.getElementById('turnBanner');
+  if(battleMode === 'pvp') {
+    banner.style.display = 'block';
+    // Whoever has higher speed goes first
+    battleState.activePlayer = (battleState.p2.stats.spd > battleState.p1.stats.spd) ? 2 : 1;
+    updateTurnBanner();
+    setActionButtons(true);
+  } else {
+    banner.style.display = 'none';
+    setActionButtons(true);
+    if(battleState.p2.stats.spd > battleState.p1.stats.spd) {
+      setActionButtons(false);
+      setTimeout(() => aiAttack(), 800);
+    }
+  }
+}
+
+function updateTurnBanner() {
+  if(battleMode !== 'pvp' || battleState.over) return;
+  const banner = document.getElementById('turnBanner');
+  const isP1 = battleState.activePlayer === 1;
+  banner.textContent = isP1
+    ? `📱 PLAYER 1's TURN — ${battleState.p1.name}`
+    : `📱 PASS THE PHONE — PLAYER 2's TURN — ${battleState.p2.name}`;
+  banner.className = 'turn-banner ' + (isP1 ? 'p1-turn' : 'p2-turn pass-phone');
+}
+
+// In PvP, the action buttons and charge meter always reflect whoever's turn it is
+function handleAttack(moveKey) {
+  if(!battleState || battleState.over) return;
+  if(battleMode === 'pvp' && battleState.activePlayer === 2) {
+    playerTwoAttack(moveKey);
+  } else {
+    playerAttack(moveKey);
+  }
+}
+
+function setActionButtons(enabled) {
+  const charge = (battleMode === 'pvp' && battleState.activePlayer === 2)
+    ? battleState.p2Charge : battleState.p1Charge;
+  document.getElementById('atkJab').disabled = !enabled;
+  document.getElementById('atkStrike').disabled = !enabled;
+  document.getElementById('atkHeavy').disabled = !enabled;
+  document.getElementById('atkUltimate').disabled = !enabled || charge < 100;
+  document.getElementById('atkUltimate').classList.toggle('ready', enabled && charge >= 100);
+}
+
+function updateChargeBar() {
+  const isP2Turn = battleMode === 'pvp' && battleState.activePlayer === 2;
+  const charge = isP2Turn ? battleState.p2Charge : battleState.p1Charge;
+  const pct = Math.min(100, charge);
+  document.getElementById('chargeBar').style.width = pct + '%';
+  document.getElementById('chargeText').textContent = `${Math.floor(pct)} / 100`;
+  document.getElementById('chargeLabel').textContent = battleMode === 'pvp'
+    ? `⚡ ${isP2Turn ? battleState.p2.name : battleState.p1.name}'S CHARGE`
+    : '⚡ CHARGE METER';
+}
+
+function updateHpBars() {
+  const p1pct = Math.max(0,(battleState.p1.curHp/battleState.p1.maxHp)*100);
+  const p2pct = Math.max(0,(battleState.p2.curHp/battleState.p2.maxHp)*100);
+  const b1 = document.getElementById('p1HpBar'); b1.style.width = p1pct+'%'; b1.className = 'hp-bar' + (p1pct<30?' low':'');
+  const b2 = document.getElementById('p2HpBar'); b2.style.width = p2pct+'%'; b2.className = 'hp-bar' + (p2pct<30?' low':'');
+  document.getElementById('p1HpText').textContent = `${Math.max(0,battleState.p1.curHp)} / ${battleState.p1.maxHp} HP`;
+  document.getElementById('p2HpText').textContent = `${Math.max(0,battleState.p2.curHp)} / ${battleState.p2.maxHp} HP`;
+}
+
+function logMsg(msg, cls='') {
+  const log = document.getElementById('battleLog');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + cls;
+  entry.textContent = msg;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ============================================================
+// CINEMATIC ULTIMATE SYSTEM — one distinct full-screen sequence per class.
+// Runs on the big overlay canvas (cinematicCanvas), sized to the arena panel.
+// Each is built from original shapes/color logic — none reference any
+// existing character's specific named move.
+// ============================================================
+const ULTIMATE_NAMES = {
+  'WARRIOR':     { name:'RAMPART BREAK',   color:'#ff6644' },
+  'MAGE':        { name:'ARCANE COLLAPSE', color:'#aa66ff' },
+  'ROGUE':       { name:'SHADOW REND',     color:'#44dd55' },
+  'PALADIN':     { name:'RADIANT JUDGMENT',color:'#ffdd44' },
+  'NECROMANCER': { name:'GRAVE TITHE',     color:'#66aacc' },
+  'BERSERKER':   { name:'CRIMSON OVERRUN', color:'#ff8833' },
+};
+
+function sizeCinematicCanvas() {
+  const canvas = document.getElementById('cinematicCanvas');
+  const panel = document.getElementById('arenaPanel');
+  const rect = panel.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  return canvas;
+}
+
+function cx(ctx,x,y,r,colorIn,colorOut){
+  const g = ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,colorIn); g.addColorStop(1,colorOut);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+}
+
+function ring(ctx,x,y,r,color,w,alpha=1){
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.arc(x,y,Math.max(0,r),0,Math.PI*2); ctx.stroke(); ctx.restore();
+}
+
+/**
+ * Plays a full-screen cinematic ultimate, unique per class.
+ * attackerSide: 'left' | 'right' — which side the attacker is on, used to anchor the effect.
+ */
+function playCinematicUltimate(className, attackerSide) {
+  const canvas = sizeCinematicCanvas();
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const ax = attackerSide === 'left' ? W*0.27 : W*0.73; // attacker anchor x
+  const tx = attackerSide === 'left' ? W*0.73 : W*0.27; // target anchor x
+  const cy = H*0.42;
+  const info = ULTIMATE_NAMES[className] || ULTIMATE_NAMES['WARRIOR'];
+
+  canvas.classList.add('active');
+  const titleEl = document.getElementById('cinematicTitle');
+  titleEl.textContent = info.name;
+  titleEl.style.color = info.color;
+  titleEl.classList.remove('show');
+  void titleEl.offsetWidth;
+  titleEl.classList.add('show');
+
+  const TOTAL = 64; // frames
+  let frame = 0;
+
+  return new Promise(resolve => {
+    function tick() {
+      ctx.clearRect(0,0,W,H);
+      const t = frame/TOTAL;
+
+      // Shared dark vignette base for every ultimate — sells the "cinematic" weight
+      ctx.fillStyle = `rgba(5,2,10,${Math.min(0.55, t*1.3)})`;
+      ctx.fillRect(0,0,W,H);
+
+      switch(className) {
+
+        case 'WARRIOR': {
+          // RAMPART BREAK: attacker charges across screen, ground cracks, a wall of
+          // stone-orange shards erupts from the target point.
+          if(t < 0.35) {
+            const p = t/0.35;
+            const x = ax + (tx-ax)*p;
+            cx(ctx, x, cy, 10+p*4, '#ffd9b0', 'rgba(255,102,68,0)');
+            // motion trail streak
+            ctx.strokeStyle = 'rgba(255,102,68,0.6)';
+            ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(ax, cy); ctx.lineTo(x, cy); ctx.stroke();
+          } else if(t < 0.5) {
+            ring(ctx, tx, cy, (t-0.35)/0.15*40, '#ffffff', 4, 0.8);
+          } else {
+            const p = (t-0.5)/0.5;
+            // erupting shards
+            for(let i=0;i<14;i++) {
+              const ang = -Math.PI/2 + (i-7)*0.18;
+              const dist = p*70*(0.6+Math.random()*0.5);
+              const sx = tx + Math.cos(ang)*dist*0.3;
+              const sy = cy + Math.sin(ang)*dist - p*30;
+              ctx.fillStyle = i%2===0 ? '#ff6644' : '#ffb88a';
+              ctx.fillRect(sx-3, sy-3, 6, 6);
+            }
+            ring(ctx, tx, cy, 20+p*90, '#ff6644', 3, Math.max(0,1-p));
+          }
+          break;
+        }
+
+        case 'MAGE': {
+          // ARCANE COLLAPSE: violet runic circles spin and contract around the
+          // target, then collapse inward into a singularity flash.
+          if(t < 0.6) {
+            const p = t/0.6;
+            for(let i=0;i<3;i++) {
+              const r = 60 - p*40 - i*14;
+              ctx.save();
+              ctx.translate(tx, cy);
+              ctx.rotate(t*6 + i*2);
+              ring(ctx, 0, 0, Math.max(4,r), '#aa66ff', 2, 0.5+i*0.15);
+              // tick marks around the circle (runic feel)
+              for(let k=0;k<8;k++) {
+                const a = (k/8)*Math.PI*2;
+                ctx.fillStyle = '#cdb3ff';
+                ctx.fillRect(Math.cos(a)*r-2, Math.sin(a)*r-2, 4, 4);
+              }
+              ctx.restore();
+            }
+            cx(ctx, tx, cy, 4+p*8, '#fff', 'rgba(170,102,255,0)');
+          } else {
+            const p = (t-0.6)/0.4;
+            cx(ctx, tx, cy, Math.max(0,18-p*20), '#ffffff', 'rgba(255,255,255,0)');
+            ring(ctx, tx, cy, p*100, '#aa66ff', 3, Math.max(0,1-p));
+            ring(ctx, tx, cy, p*70, '#ffffff', 1.5, Math.max(0,1-p));
+          }
+          break;
+        }
+
+        case 'ROGUE': {
+          // SHADOW REND: attacker afterimages dash across in a zigzag, leaving
+          // green slash trails that all flare at once.
+          const passes = 3;
+          const segT = 1/passes;
+          const seg = Math.min(passes-1, Math.floor(t/segT));
+          const localP = (t - seg*segT)/segT;
+          const yOff = (seg-1)*22;
+          if(t < 0.75) {
+            const x = ax + (tx-ax)*localP;
+            const y = cy + yOff*Math.sin(localP*Math.PI);
+            ctx.strokeStyle = 'rgba(68,221,85,0.7)';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(ax,cy+yOff); ctx.lineTo(x,y); ctx.stroke();
+            cx(ctx, x, y, 6, '#ccffcc', 'rgba(68,221,85,0)');
+          } else {
+            const p = (t-0.75)/0.25;
+            for(let i=0;i<3;i++) {
+              ctx.save();
+              ctx.globalAlpha = Math.max(0,1-p);
+              ctx.translate(tx, cy + (i-1)*22);
+              ctx.rotate(-0.5 + i*0.4);
+              ctx.strokeStyle = '#44dd55';
+              ctx.lineWidth = 3 + p*4;
+              ctx.beginPath(); ctx.moveTo(-30,0); ctx.lineTo(30,0); ctx.stroke();
+              ctx.restore();
+            }
+          }
+          break;
+        }
+
+        case 'PALADIN': {
+          // RADIANT JUDGMENT: a column of golden light descends from above
+          // the target like a sentence being passed, then radiates outward.
+          if(t < 0.5) {
+            const p = t/0.5;
+            const grd = ctx.createLinearGradient(tx,0,tx,H);
+            grd.addColorStop(0, 'rgba(255,221,68,0)');
+            grd.addColorStop(Math.max(0,1-p), 'rgba(255,221,68,0)');
+            grd.addColorStop(1, 'rgba(255,221,68,0.9)');
+            ctx.fillStyle = grd;
+            ctx.fillRect(tx-18, 0, 36, H*p);
+          } else {
+            const p = (t-0.5)/0.5;
+            ctx.fillStyle = `rgba(255,221,68,${Math.max(0,0.9-p*0.9)})`;
+            ctx.fillRect(tx-18, 0, 36, H);
+            ring(ctx, tx, cy, p*90, '#ffdd44', 3, Math.max(0,1-p));
+            ring(ctx, tx, cy, p*60, '#ffffff', 2, Math.max(0,1-p));
+            // radiant spokes
+            for(let i=0;i<10;i++) {
+              const a = (i/10)*Math.PI*2;
+              ctx.strokeStyle = `rgba(255,255,255,${Math.max(0,0.6-p*0.6)})`;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(tx,cy);
+              ctx.lineTo(tx+Math.cos(a)*p*80, cy+Math.sin(a)*p*80);
+              ctx.stroke();
+            }
+          }
+          break;
+        }
+
+        case 'NECROMANCER': {
+          // GRAVE TITHE: pale wisps rise from the ground around the target and
+          // are drawn into them, then a cold blue-grey burst pays it back out.
+          if(t < 0.6) {
+            const p = t/0.6;
+            for(let i=0;i<9;i++) {
+              const baseX = tx + (i-4)*14;
+              const wispP = (p + i*0.08) % 1;
+              const wy = cy + 50 - wispP*70;
+              const wobble = Math.sin(wispP*8 + i)*6;
+              ctx.fillStyle = `rgba(150,190,210,${0.7*(1-wispP)})`;
+              ctx.fillRect(baseX+wobble-1.5, wy-1.5, 3, 3);
+            }
+            cx(ctx, tx, cy, 3+p*5, 'rgba(102,170,204,0.6)', 'rgba(102,170,204,0)');
+          } else {
+            const p = (t-0.6)/0.4;
+            cx(ctx, tx, cy, p*60, 'rgba(102,170,204,0.8)', 'rgba(20,30,40,0)');
+            ring(ctx, tx, cy, p*85, '#66aacc', 2.5, Math.max(0,1-p));
+            ring(ctx, tx, cy, p*55, '#e8f0f5', 1.5, Math.max(0,1-p));
+          }
+          break;
+        }
+
+        case 'BERSERKER': {
+          // CRIMSON OVERRUN: screen reddens, attacker slams forward repeatedly
+          // (triple overlapping lunge), ending in a wide horizontal blast.
+          const hits = 3;
+          const hitT = 0.6/hits;
+          if(t < 0.6) {
+            const hitIdx = Math.min(hits-1, Math.floor(t/hitT));
+            const localP = (t - hitIdx*hitT)/hitT;
+            const x = ax + (tx-ax)*localP;
+            ctx.fillStyle = `rgba(255,136,51,${0.5})`;
+            ctx.beginPath(); ctx.arc(x, cy, 8+hitIdx*2, 0, Math.PI*2); ctx.fill();
+            ring(ctx, tx, cy, localP*30, '#ff8833', 2, 0.5);
+          } else {
+            const p = (t-0.6)/0.4;
+            ctx.fillStyle = `rgba(204,30,30,${Math.max(0,0.45-p*0.45)})`;
+            ctx.fillRect(0,0,W,H);
+            ctx.fillStyle = `rgba(255,136,51,${Math.max(0,0.9-p*0.9)})`;
+            ctx.fillRect(0, cy-10-p*8, W, 20+p*16);
+            ring(ctx, tx, cy, p*100, '#ffcc99', 3, Math.max(0,1-p));
+          }
+          break;
+        }
+
+        default: {
+          // Fallback generic implosion if class is unrecognized
+          const p = t;
+          cx(ctx, tx, cy, 10+p*40, info.color, 'rgba(0,0,0,0)');
+          ring(ctx, tx, cy, p*100, '#ffffff', 2, Math.max(0,1-p));
+        }
+      }
+
+      frame++;
+      if(frame <= TOTAL) {
+        requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0,0,W,H);
+        canvas.classList.remove('active');
+        resolve();
+      }
+    }
+    tick();
+  });
+}
+
+// ===== Move FX engine: draws pixel-art effects on the fx-canvas overlay =====
+function clearFx(canvasId) {
+  const c = document.getElementById(canvasId);
+  c.getContext('2d').clearRect(0,0,48,48);
+}
+
+function px(ctx,x,y,color,size=1){ ctx.fillStyle=color; ctx.fillRect(Math.round(x*size),Math.round(y*size),size,size); }
+
+// Pixel fist shape
+function drawFist(ctx, cx, cy, scale, color) {
+  const shape = [
+    [0,0],[1,0],[2,0],
+    [0,1],[1,1],[2,1],[3,1],
+    [0,2],[1,2],[2,2],[3,2],
+    [1,3],[2,3]
+  ];
+  shape.forEach(([dx,dy]) => px(ctx, cx + (dx-1.5)*scale, cy + (dy-1.5)*scale, color, scale));
+}
+
+// Radiating impact lines
+function drawBurst(ctx, cx, cy, radius, color, spokes=8, innerRatio=0.4, width=1.5) {
+  for(let i=0;i<spokes;i++) {
+    const angle = (i/spokes) * Math.PI * 2;
+    const x1 = cx + Math.cos(angle)*radius*innerRatio;
+    const y1 = cy + Math.sin(angle)*radius*innerRatio;
+    const x2 = cx + Math.cos(angle)*radius;
+    const y2 = cy + Math.sin(angle)*radius;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x2,y2);
+    ctx.stroke();
+  }
+}
+
+// Single straight piercing line (for Strike — a thrust, not a punch)
+function drawPierce(ctx, cx, cy, length, color, glow) {
+  ctx.save();
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 5;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - length, cy);
+  ctx.lineTo(cx + length*0.3, cy);
+  ctx.stroke();
+  // small crossbar flair at tip
+  ctx.beginPath();
+  ctx.moveTo(cx - 2, cy - 4);
+  ctx.lineTo(cx - 2, cy + 4);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// X-shaped double slash (for Heavy)
+function drawXSlash(ctx, cx, cy, radius, color, progress) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 5;
+  // First diagonal grows 0->0.5, second diagonal grows 0.5->1
+  if(progress < 0.5) {
+    const p = progress/0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy - radius);
+    ctx.lineTo(cx - radius + (radius*2*p), cy - radius + (radius*2*p));
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy - radius);
+    ctx.lineTo(cx + radius, cy + radius);
+    ctx.stroke();
+    const p = (progress-0.5)/0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + radius, cy - radius);
+    ctx.lineTo(cx + radius - (radius*2*p), cy - radius + (radius*2*p));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Filled glowing orb (used by the ultimate void-collapse sequence)
+function drawOrb(ctx, cx, cy, radius, colorInner, colorOuter) {
+  const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+  grd.addColorStop(0, colorInner);
+  grd.addColorStop(1, colorOuter);
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI*2);
+  ctx.fill();
+}
+
+// Inward-pulling particle lines (energy gathering toward center — pairs with void collapse)
+function drawInwardPull(ctx, cx, cy, outerRadius, t, color) {
+  const spokes = 10;
+  for(let i=0;i<spokes;i++) {
+    const angle = (i/spokes) * Math.PI * 2 + t*2;
+    const dist = outerRadius * (1 - ((t*1.7 + i*0.13) % 1));
+    const x = cx + Math.cos(angle)*dist;
+    const y = cy + Math.sin(angle)*dist;
+    px(ctx, x, y, color, 1.5);
+  }
+}
+
+// Concentric expanding shockwave rings (the "release" half of the ultimate)
+function drawShockwaveRing(ctx, cx, cy, radius, color, lineWidth) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.globalAlpha = Math.max(0, 1 - radius/30);
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Plays the FX animation for a given move on the defender's fx canvas.
+ * Each move type has a visually distinct signature:
+ *   jab      -> quick double tap, small white bursts, fast
+ *   strike   -> single piercing thrust with a streak
+ *   heavy    -> weighty X-slash crossing pattern, slow windup
+ *   ultimate -> original "void collapse" finisher: energy gathers into
+ *               a dark orb, hangs for a beat, then implodes into a
+ *               multi-ring white-out shockwave. Distinct in shape and
+ *               color logic from any specific existing character move.
+ */
+function playMoveFx(fxCanvasId, moveKey, isCrit) {
+  const canvas = document.getElementById(fxCanvasId);
+  const ctx = canvas.getContext('2d');
+  const cx = 24, cy = 24;
+  let frame = 0;
+  const totalFrames = moveKey === 'ultimate' ? 30 : moveKey === 'heavy' ? 18 : moveKey === 'strike' ? 14 : 12;
+
+  return new Promise(resolve => {
+    function tick() {
+      ctx.clearRect(0,0,48,48);
+      const t = frame / totalFrames;
+
+      if(moveKey === 'jab') {
+        // Two quick fist taps in rapid succession
+        const hit1 = 0.4, hit2 = 0.85;
+        if(t < hit1) {
+          const p = t/hit1;
+          drawFist(ctx, -10 + (cx+6)*p, cy - 4, 1.8, '#f3ecf0');
+        } else if(t < hit1 + 0.15) {
+          drawBurst(ctx, cx-2, cy-4, 5 + ((t-hit1)/0.15)*8, '#4deaea', 6, 0.4, 1.2);
+        } else if(t < hit2) {
+          const p = (t-(hit1+0.15))/(hit2-(hit1+0.15));
+          drawFist(ctx, -10 + (cx+6)*p, cy + 4, 2.0, '#f3ecf0');
+        } else {
+          const p2 = (t-hit2)/(1-hit2);
+          drawBurst(ctx, cx-1, cy+4, 6 + p2*14, '#4deaea', 7, 0.4, 1.4);
+          if(isCrit) drawBurst(ctx, cx, cy, 4+p2*9, '#ffffff', 5);
+        }
+      }
+
+      else if(moveKey === 'strike') {
+        // Single sharp piercing thrust — a streak that stabs through center then flares
+        const arriveAt = 0.45;
+        if(t < arriveAt) {
+          const p = t/arriveAt;
+          drawPierce(ctx, cx - 14 + 14*p, cy, 12 + p*4, '#ffb627', '#ffb627');
+        } else {
+          const burstP = (t-arriveAt)/(1-arriveAt);
+          drawBurst(ctx, cx, cy, 6 + burstP*18, '#ffb627', 9, 0.5, 1.6);
+          if(isCrit) drawBurst(ctx, cx, cy, 4+burstP*11, '#ffffff', 5);
+        }
+      }
+
+      else if(moveKey === 'heavy') {
+        // Slow windup then a heavy X-slash, weightier than strike
+        const slashStart = 0.2, slashEnd = 0.65;
+        if(t < slashStart) {
+          // windup glow at corner before the swing
+          const p = t/slashStart;
+          ctx.save();
+          ctx.globalAlpha = p;
+          drawBurst(ctx, cx-16, cy-16, 4, '#ff5d8f', 6, 0.2, 1);
+          ctx.restore();
+        } else if(t < slashEnd) {
+          drawXSlash(ctx, cx, cy, 18, '#ff5d8f', (t-slashStart)/(slashEnd-slashStart));
+        } else {
+          const burstP = (t-slashEnd)/(1-slashEnd);
+          drawBurst(ctx, cx, cy, 8 + burstP*22, '#ff5d8f', 11, 0.4, 2);
+          if(isCrit) drawBurst(ctx, cx, cy, 5+burstP*15, '#ffffff', 6, 0.4, 1.5);
+        }
+      }
+
+      else if(moveKey === 'ultimate') {
+        // ORIGINAL FINISHER — "Void Collapse":
+        // Phase 1 (0-0.45): energy gathers inward, dark orb grows at center
+        // Phase 2 (0.45-0.55): hang/charge beat — orb pulses, screen holds
+        // Phase 3 (0.55-1.0): implosion — orb vanishes, expanding shockwave rings + radial burst
+        if(t < 0.45) {
+          const p = t/0.45;
+          drawInwardPull(ctx, cx, cy, 22, t, '#ffe27a');
+          drawOrb(ctx, cx, cy, 2 + p*7, '#fff7d6', 'rgba(20,10,30,0.9)');
+        } else if(t < 0.55) {
+          const pulse = 9 + Math.sin(frame*1.8) * 1.5;
+          drawOrb(ctx, cx, cy, pulse, '#ffffff', 'rgba(15,8,25,0.95)');
+          drawBurst(ctx, cx, cy, 13, '#ffe27a', 16, 0.85, 1);
+        } else {
+          const p = (t-0.55)/0.45;
+          // multiple expanding rings staggered in time
+          drawShockwaveRing(ctx, cx, cy, 4 + p*34, '#ffffff', 2.5);
+          drawShockwaveRing(ctx, cx, cy, 1 + p*28, '#ffb627', 2);
+          drawShockwaveRing(ctx, cx, cy, p*20, '#4deaea', 1.5);
+          if(p < 0.3) drawOrb(ctx, cx, cy, Math.max(0, 8-p*30), '#ffffff', 'rgba(255,255,255,0)');
+        }
+      }
+
+      frame++;
+      if(frame <= totalFrames) {
+        requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0,0,48,48);
+        resolve();
+      }
+    }
+    tick();
+  });
+}
+function playAttackAnimation(attackerBoxId, defenderBoxId, dmgPopId, dmg, isCrit, isUltimate, lungeDir, moveKey, defenderFxId) {
+  return new Promise(resolve => {
+    const atkBox = document.getElementById(attackerBoxId);
+    const defBox = document.getElementById(defenderBoxId);
+    const pop = document.getElementById(dmgPopId);
+    const arena = document.getElementById('arenaPanel');
+    const vsLabel = document.getElementById('vsLabel');
+
+    // 1. Attacker lunges
+    atkBox.classList.add(lungeDir === 'right' ? 'lunge-right' : 'lunge-left');
+    vsLabel.classList.add('pulse');
+
+    // 2. Fire the move-specific pixel FX (fist/slash/lightning) on the defender
+    playMoveFx(defenderFxId, moveKey, isCrit);
+
+    setTimeout(() => {
+      // 3. Impact moment: shake + flash defender, pop damage number
+      defBox.classList.add('hit-shake', 'hit-flash');
+      pop.textContent = (isCrit ? '💥 ' : '') + dmg;
+      pop.classList.remove('show','crit');
+      void pop.offsetWidth; // restart animation
+      if(isCrit) pop.classList.add('crit');
+      pop.classList.add('show');
+
+      if(isUltimate) {
+        arena.classList.add('arena-shake');
+        document.getElementById('ultimateFlash').classList.remove('fire');
+        void document.getElementById('ultimateFlash').offsetWidth;
+        document.getElementById('ultimateFlash').classList.add('fire');
+      } else if(isCrit) {
+        arena.classList.add('arena-shake');
+      }
+
+      setTimeout(() => {
+        defBox.classList.remove('hit-shake', 'hit-flash');
+        arena.classList.remove('arena-shake');
+        vsLabel.classList.remove('pulse');
+      }, 400);
+    }, isUltimate ? 600 : moveKey === 'heavy' ? 300 : moveKey === 'strike' ? 220 : 280);
+
+    setTimeout(() => {
+      atkBox.classList.remove('lunge-right', 'lunge-left');
+      resolve();
+    }, isUltimate ? 1250 : moveKey === 'heavy' ? 750 : moveKey === 'strike' ? 580 : 520);
+  });
+}
+
+// Each move has a charge-gain RANGE (randomized per use) and a damage
+// multiplier RANGE. The ranges are chosen so they never overlap between
+// tiers — even on heavy's worst roll vs jab's best roll, heavy still wins.
+// jab:    mult 0.55–0.75   ultimate doesn't use mult ranges, it's a fixed burst multiplier on top of heavy's ceiling
+// strike: mult 0.85–1.05
+// heavy:  mult 1.30–1.55
+const MOVES = {
+  jab:      { label:'Jab',      multMin:0.55, multMax:0.75, chargeMin:14, chargeMax:22, missChance:0.02 },
+  strike:   { label:'Strike',   multMin:0.85, multMax:1.05, chargeMin:10, chargeMax:18, missChance:0.06 },
+  heavy:    { label:'Heavy Hit',multMin:1.30, multMax:1.55, chargeMin:5,  chargeMax:12, missChance:0.28 },
+  ultimate: { label:'Ultimate', multMin:2.4,  multMax:2.9,  chargeMin:0,  chargeMax:0,  missChance:0.08 },
+};
+
+function calcDamage(attacker, defender, moveKey) {
+  const move = MOVES[moveKey];
+
+  // CATCH: slower, telegraphed moves can whiff. Heavy has a real miss chance —
+  // and a miss means the opponent gets a free counter swing, punishing greed.
+  if(Math.random() < move.missChance) {
+    return { dmg: 0, isCrit: false, missed: true };
+  }
+
+  const mult = move.multMin + Math.random()*(move.multMax-move.multMin);
+  let base = (attacker.stats.atk * mult) - defender.stats.def * 0.4;
+  base = Math.max(3, base);
+  let dmg = Math.round(base);
+  const isCrit = Math.random() < (moveKey==='ultimate' ? 0.35 : 0.15);
+  if(isCrit) dmg = Math.round(dmg * 1.5);
+  return { dmg, isCrit, missed: false };
+}
+
+function calcCounter(defender, attacker) {
+  // Free retaliation hit when an attack whiffs — uses a cheap jab-tier swing.
+  const mult = MOVES.jab.multMin + Math.random()*(MOVES.jab.multMax-MOVES.jab.multMin);
+  let base = (defender.stats.atk * mult) - attacker.stats.def * 0.4;
+  return Math.max(2, Math.round(base));
+}
+
+async function playerAttack(moveKey) {
+  if(battleState.over) return;
+  if(moveKey==='ultimate' && battleState.p1Charge < 100) return;
+  setActionButtons(false);
+
+  const { dmg, isCrit, missed } = calcDamage(battleState.p1, battleState.p2, moveKey);
+  const isUltimate = moveKey === 'ultimate';
+
+  if(missed) {
+    playSfx('miss');
+    await playAttackAnimation('p1Box', 'p2Box', 'p2DmgPop', 'MISS', false, false, 'right', moveKey, 'p2Fx');
+    logMsg(`${battleState.p1.name}'s ${MOVES[moveKey].label} whiffs completely!`, 'log-dmg');
+    if(moveKey === 'heavy') {
+      const counterDmg = calcCounter(battleState.p2, battleState.p1);
+      battleState.p1.curHp -= counterDmg;
+      playSfx('strike');
+      logMsg(`${battleState.p2.name} punishes the opening for ${counterDmg} dmg!`, 'log-crit');
+      updateHpBars();
+      if(battleState.p1.curHp <= 0) { endBattle(battleState.p2, battleState.p1); return; }
+    } else if(moveKey !== 'ultimate') {
+      battleState.p1Charge = Math.min(100, battleState.p1Charge + Math.round(MOVES[moveKey].chargeMin/2));
+      updateChargeBar();
+    }
+    advanceTurn();
+    return;
+  }
+
+  if(isUltimate) {
+    playSfx('ultimate');
+    await playCinematicUltimate(battleState.p1.className, 'right');
+  } else {
+    playSfx(moveKey);
+  }
+  if(isCrit) playSfx('crit');
+  await playAttackAnimation('p1Box', 'p2Box', 'p2DmgPop', dmg, isCrit, isUltimate, 'right', moveKey, 'p2Fx');
+
+  battleState.p2.curHp -= dmg;
+  if(isUltimate) {
+    battleState.p1Charge = 0;
+    logMsg(`✨ ${battleState.p1.name} unleashes their ULTIMATE for ${dmg} dmg${isCrit?' — CRITICAL!':''}!`, 'log-crit');
+  } else {
+    const gain = Math.round(MOVES[moveKey].chargeMin + Math.random()*(MOVES[moveKey].chargeMax-MOVES[moveKey].chargeMin));
+    battleState.p1Charge = Math.min(100, battleState.p1Charge + gain);
+    logMsg(`${battleState.p1.name} uses ${MOVES[moveKey].label} for ${dmg} dmg${isCrit?' — CRITICAL HIT!':''}!`, isCrit?'log-crit':'log-dmg');
+  }
+  updateHpBars();
+  updateChargeBar();
+
+  if(battleState.p2.curHp <= 0) {
+    endBattle(battleState.p1, battleState.p2);
+    return;
+  }
+  advanceTurn();
+}
+
+// Called after Player 1's turn resolves. In AI mode, the AI goes next.
+// In PvP mode, control passes to Player 2 (pass the phone).
+function advanceTurn() {
+  if(battleState.over) return;
+  if(battleState.mode === 'pvp') {
+    battleState.activePlayer = 2;
+    updateTurnBanner();
+    updateChargeBar();
+    setActionButtons(true);
+  } else {
+    setTimeout(() => aiAttack(), 700);
+  }
+}
+
+// Mirror of playerAttack, but for Player 2 in PvP mode (attacking from p2 -> p1)
+async function playerTwoAttack(moveKey) {
+  if(battleState.over) return;
+  if(moveKey==='ultimate' && battleState.p2Charge < 100) return;
+  setActionButtons(false);
+
+  const { dmg, isCrit, missed } = calcDamage(battleState.p2, battleState.p1, moveKey);
+  const isUltimate = moveKey === 'ultimate';
+
+  if(missed) {
+    playSfx('miss');
+    await playAttackAnimation('p2Box', 'p1Box', 'p1DmgPop', 'MISS', false, false, 'left', moveKey, 'p1Fx');
+    logMsg(`${battleState.p2.name}'s ${MOVES[moveKey].label} whiffs completely!`, 'log-dmg');
+    if(moveKey === 'heavy') {
+      const counterDmg = calcCounter(battleState.p1, battleState.p2);
+      battleState.p2.curHp -= counterDmg;
+      playSfx('strike');
+      logMsg(`${battleState.p1.name} punishes the opening for ${counterDmg} dmg!`, 'log-crit');
+      updateHpBars();
+      if(battleState.p2.curHp <= 0) { endBattle(battleState.p1, battleState.p2); return; }
+    } else if(moveKey !== 'ultimate') {
+      battleState.p2Charge = Math.min(100, battleState.p2Charge + Math.round(MOVES[moveKey].chargeMin/2));
+      updateChargeBar();
+    }
+    battleState.activePlayer = 1;
+    updateTurnBanner();
+    updateChargeBar();
+    setActionButtons(true);
+    return;
+  }
+
+  if(isUltimate) {
+    playSfx('ultimate');
+    await playCinematicUltimate(battleState.p2.className, 'left');
+  } else {
+    playSfx(moveKey);
+  }
+  if(isCrit) playSfx('crit');
+  await playAttackAnimation('p2Box', 'p1Box', 'p1DmgPop', dmg, isCrit, isUltimate, 'left', moveKey, 'p1Fx');
+
+  battleState.p1.curHp -= dmg;
+  if(isUltimate) {
+    battleState.p2Charge = 0;
+    logMsg(`✨ ${battleState.p2.name} unleashes their ULTIMATE for ${dmg} dmg${isCrit?' — CRITICAL!':''}!`, 'log-crit');
+  } else {
+    const gain = Math.round(MOVES[moveKey].chargeMin + Math.random()*(MOVES[moveKey].chargeMax-MOVES[moveKey].chargeMin));
+    battleState.p2Charge = Math.min(100, battleState.p2Charge + gain);
+    logMsg(`${battleState.p2.name} uses ${MOVES[moveKey].label} for ${dmg} dmg${isCrit?' — CRITICAL HIT!':''}!`, isCrit?'log-crit':'log-dmg');
+  }
+  updateHpBars();
+
+  if(battleState.p1.curHp <= 0) {
+    endBattle(battleState.p2, battleState.p1);
+    return;
+  }
+  battleState.activePlayer = 1;
+  updateTurnBanner();
+  updateChargeBar();
+  setActionButtons(true);
+}
+
+async function aiAttack() {
+  if(battleState.over) return;
+  let moveKey;
+  if(battleState.p2Charge >= 100 && Math.random() < 0.7) {
+    moveKey = 'ultimate';
+  } else {
+    moveKey = rand(['jab','strike','heavy']);
+  }
+
+  const { dmg, isCrit, missed } = calcDamage(battleState.p2, battleState.p1, moveKey);
+  const isUltimate = moveKey === 'ultimate';
+
+  if(missed) {
+    playSfx('miss');
+    await playAttackAnimation('p2Box', 'p1Box', 'p1DmgPop', 'MISS', false, false, 'left', moveKey, 'p1Fx');
+    logMsg(`${battleState.p2.name}'s ${MOVES[moveKey].label} whiffs completely!`, 'log-dmg');
+    if(moveKey === 'heavy') {
+      const counterDmg = calcCounter(battleState.p1, battleState.p2);
+      battleState.p2.curHp -= counterDmg;
+      playSfx('strike');
+      logMsg(`${battleState.p1.name} punishes the opening for ${counterDmg} dmg!`, 'log-crit');
+      updateHpBars();
+      if(battleState.p2.curHp <= 0) { endBattle(battleState.p1, battleState.p2); return; }
+    } else if(moveKey !== 'ultimate') {
+      battleState.p2Charge = Math.min(100, battleState.p2Charge + Math.round(MOVES[moveKey].chargeMin/2));
+    }
+    setActionButtons(true);
+    return;
+  }
+
+  if(isUltimate) {
+    playSfx('ultimate');
+    await playCinematicUltimate(battleState.p2.className, 'left');
+  } else {
+    playSfx(moveKey);
+  }
+  if(isCrit) playSfx('crit');
+  await playAttackAnimation('p2Box', 'p1Box', 'p1DmgPop', dmg, isCrit, isUltimate, 'left', moveKey, 'p1Fx');
+
+  battleState.p1.curHp -= dmg;
+  if(isUltimate) {
+    battleState.p2Charge = 0;
+    logMsg(`✨ ${battleState.p2.name} unleashes their ULTIMATE for ${dmg} dmg${isCrit?' — CRITICAL!':''}!`, 'log-crit');
+  } else {
+    const gain = Math.round(MOVES[moveKey].chargeMin + Math.random()*(MOVES[moveKey].chargeMax-MOVES[moveKey].chargeMin));
+    battleState.p2Charge = Math.min(100, battleState.p2Charge + gain);
+    logMsg(`${battleState.p2.name} uses ${MOVES[moveKey].label} for ${dmg} dmg${isCrit?' — CRITICAL HIT!':''}!`, isCrit?'log-crit':'log-dmg');
+  }
+  updateHpBars();
+
+  if(battleState.p1.curHp <= 0) {
+    endBattle(battleState.p2, battleState.p1);
+    return;
+  }
+  setActionButtons(true);
+}
+
+function endBattle(winner, loser) {
+  battleState.over = true;
+  playSfx('win');
+  logMsg(`🏆 ${winner.name} WINS THE BATTLE!`, 'log-win');
+  document.getElementById('atkJab').disabled = true;
+  document.getElementById('atkStrike').disabled = true;
+  document.getElementById('atkHeavy').disabled = true;
+  document.getElementById('atkUltimate').disabled = true;
+  document.getElementById('resetBtn').style.display = 'block';
+}
+
+function resetBattle() {
+  selectedForBattle = [];
+  document.getElementById('selectPanel').style.display = 'block';
+  document.getElementById('arenaPanel').style.display = 'none';
+  renderBattleSelect();
+}
+
+// ===== Sound effects engine (Web Audio, no audio files needed) =====
+let audioCtx = null;
+let soundOn = true;
+
+function getAudioCtx() {
+  if(!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { return null; }
+  }
+  return audioCtx;
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('soundToggle').textContent = soundOn ? '🔊' : '🔇';
+}
+
+function playTone(freq, duration, type='sine', vol=0.2, sweep=null) {
+  if(!soundOn) return;
+  const ctx = getAudioCtx();
+  if(!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctx.currentTime);
+  if(sweep) osc.frequency.exponentialRampToValueAtTime(sweep, ctx.currentTime + duration);
+  gain.gain.setValueAtTime(vol, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + duration);
+}
+
+function playNoise(duration, vol=0.15, filterFreq=1500) {
+  if(!soundOn) return;
+  const ctx = getAudioCtx();
+  if(!ctx) return;
+  const bufferSize = ctx.sampleRate * duration;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = filterFreq;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(vol, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+  noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+  noise.start(); noise.stop(ctx.currentTime + duration);
+}
+
+function playSfx(kind) {
+  if(!soundOn) return;
+  switch(kind) {
+    case 'jab':      playTone(420, 0.08, 'square', 0.15, 280); playNoise(0.06, 0.08, 2000); break;
+    case 'strike':   playTone(320, 0.12, 'square', 0.18, 180); playNoise(0.1, 0.12, 1600); break;
+    case 'heavy':     playTone(180, 0.22, 'sawtooth', 0.2, 90); playNoise(0.18, 0.18, 900); break;
+    case 'miss':      playTone(700, 0.15, 'sine', 0.08, 300); break;
+    case 'crit':      playTone(900, 0.15, 'square', 0.15, 1400); break;
+    case 'ultimate':  playTone(120, 0.6, 'sawtooth', 0.25, 40); playNoise(0.5, 0.22, 600); break;
+    case 'forge':     playTone(500, 0.1, 'sine', 0.12, 900); break;
+    case 'win':       playTone(523, 0.15, 'square', 0.15, 784); setTimeout(()=>playTone(659,0.25,'square',0.15,988),150); break;
+    case 'charge':    playTone(800, 0.05, 'sine', 0.06, 1000); break;
+  }
+}
+
+// ===== Startup: load saved roster, seed starters only if empty =====
+loadRoster();
+renderRoster();
+if(roster.length === 0) {
+  generateAndAdd();
+  generateAndAdd();
+}
+</script>
+</body>
+</html>
